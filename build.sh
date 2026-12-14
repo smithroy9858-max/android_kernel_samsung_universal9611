@@ -97,7 +97,7 @@ integrate_ksu(){
     # KernelSU (manual hook) entegrasyonu: workflow ile aynı kaynak
     if [ ! -d "${KERNEL_ROOT}/KernelSU" ] && [ ! -d "${KERNEL_ROOT}/drivers/kernelsu" ]; then
         echo -e "\n[INFO]: Integrating KernelSU...\n"
-        curl -LSs "https://raw.githubusercontent.com/keremkt38/KernelSU/fork/kernel/setup.sh" | bash || exit 1
+        curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash || exit 1
     else
         echo -e "\n[INFO]: KernelSU already integrated, skipping.\n"
     fi

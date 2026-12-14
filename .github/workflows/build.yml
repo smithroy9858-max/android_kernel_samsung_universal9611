@@ -3,53 +3,46 @@ name: Kernel Build
 on:
   workflow_dispatch:
 
-
 jobs:
   build:
     runs-on: ubuntu-24.04
 
     steps:
-    - name: Repo'yu klonla
-      uses: actions/checkout@v4
-      with:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
           fetch-depth: 10
-    - name: Gerekli bağımlılıkları yükle
-      run: |
-        sudo apt update
-        sudo apt install -y bc bison flex libssl-dev make \
-          python3 python-is-python3 git zip unzip \
-          ccache libncurses5-dev libncursesw5-dev \
-          clang lld llvm llvm-dev wget curl
-    - name: KernelSU-Next Entegre Et
-      run: |
-        curl -LSs "https://raw.githubusercontent.com/keremkt38/KernelSU/fork/kernel/setup.sh" | bash
 
-    - name: Kernel build et
-      run: |
-        
-        chmod +x build.sh
-        ./build.sh
+      - name: Install build dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y bc bison flex libssl-dev make \
+            python3 python-is-python3 git zip unzip \
+            ccache libncurses5-dev libncursesw5-dev \
+            clang lld llvm llvm-dev wget curl
 
-    - name: AnyKernel3 indir ve paketle
-      run: |
-        git clone https://github.com/keremkt38/AnyKernel3.git
-        
-        OUT_NAME="Argaeus_m30s_${{ github.run_number }}_${{ inputs.selinux_mode }}"
+      - name: Integrate BakaSU
+        run: |
+          curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash
 
-        # Kernel image kopyala
-        cp AK3/Image AnyKernel3/
-        cp AK3/dtb.img AnyKernel3/
-        cp AK3/dtbo.img AnyKernel3/
-        cd AnyKernel3
-        zip -r "${OUT_NAME}.zip" ./*
-        cd ..
+      - name: Build Kernel
+        run: |
+          chmod +x build.sh
+          ./build.sh
 
-    
+      - name: Package AnyKernel3 zip
+        run: |
+          git clone --depth=1 https://github.com/keremkt38/AnyKernel3.git
+          OUT_NAME="Argaeus_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}"
+          cp AK3/Image AnyKernel3/
+          cp AK3/dtb.img AnyKernel3/
+          cp AK3/dtbo.img AnyKernel3/
+          cd AnyKernel3
+          zip -r "../${OUT_NAME}.zip" . -x ".git*"
 
-    - name: Telegram'a gönder
-      run: |
-        FILE="AnyKernel3/Argaeus_m30s_${{ github.run_number }}_${{ inputs.selinux_mode }}.zip"
-
-        curl -F document=@"$FILE" \
-             -F chat_id=${{ secrets.TELEGRAM_CHAT_ID }} \
-             https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendDocument
+      - name: Upload flashable kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Argaeus_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}
+          path: |
+            Argaeus_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}.zip
