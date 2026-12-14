@@ -33,7 +33,7 @@ jobs:
       - name: Package AnyKernel3 zip
         run: |
           git clone --depth=1 https://github.com/keremkt38/AnyKernel3.git
-          OUT_NAME="Argaeus_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}"
+          OUT_NAME="Metron_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}"
           cp AK3/Image AnyKernel3/
           cp AK3/dtb.img AnyKernel3/
           cp AK3/dtbo.img AnyKernel3/
@@ -43,6 +43,6 @@ jobs:
       - name: Upload flashable kernel artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Argaeus_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}
+          name: Metron_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}
           path: |
-            Argaeus_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}.zip
+            Metron_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}.zip
