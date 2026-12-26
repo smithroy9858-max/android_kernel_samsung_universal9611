@@ -46,6 +46,7 @@
 #include <linux/vmalloc.h>
 #include <linux/preempt.h>
 #include <linux/spinlock.h>
+#include <linux/rwsem.h>
 #include <linux/types.h>
 #include <linux/debugfs.h>
 #include <linux/zsmalloc.h>
@@ -2469,15 +2470,21 @@ static int zs_register_shrinker(struct zs_pool *pool)
 #define ZS_COMPACT_THRESHOLD	1024
 #define ZS_COMPACT_INTERVAL	1
 
+static DECLARE_RWSEM(g_pool_lock);
+static bool mmput_cb_registered;
 struct zs_pool *g_pool;
 
 static void do_zs_compact(struct work_struct *work)
 {
 	unsigned long pages_freed;
+
+	down_read(&g_pool_lock);
 	if (g_pool) {
 		pages_freed = zs_compact(g_pool);
-		pr_info("zs_compact pages_freed=%d", pages_freed);
+		pr_info("zs_compact pages_freed=%lu
+", pages_freed);
 	}
+	up_read(&g_pool_lock);
 }
 static DECLARE_WORK(zs_compact_work, do_zs_compact);
 
@@ -2506,12 +2513,17 @@ void try_schedule_zs_compact(void)
 {
 	static unsigned long resume = INITIAL_JIFFIES;
 
-	if (time_is_before_jiffies(resume) &&
-			!work_pending(&zs_compact_work) &&
-			zs_compactable(g_pool, ZS_COMPACT_THRESHOLD)) {
+	if (!time_is_before_jiffies(resume) || work_pending(&zs_compact_work))
+		return;
+
+	if (!down_read_trylock(&g_pool_lock))
+		return;
+
+	if (g_pool && zs_compactable(g_pool, ZS_COMPACT_THRESHOLD)) {
 		resume = jiffies + ZS_COMPACT_INTERVAL * HZ;
 		schedule_work(&zs_compact_work);
 	}
+	up_read(&g_pool_lock);
 }
 
 /**
@@ -2529,6 +2541,7 @@ struct zs_pool *zs_create_pool(const char *name)
 	int i;
 	struct zs_pool *pool;
 	struct size_class *prev_class = NULL;
+	bool register_cb = false;
 
 	pool = kzalloc(sizeof(*pool), GFP_KERNEL);
 	if (!pool)
@@ -2624,10 +2637,17 @@ struct zs_pool *zs_create_pool(const char *name)
 	if (zs_register_migration(pool))
 		goto err;
 
+	down_write(&g_pool_lock);
 	if (!g_pool)
 		g_pool = pool;
+	if (!mmput_cb_registered) {
+		mmput_cb_registered = true;
+		register_cb = true;
+	}
+	up_write(&g_pool_lock);
 
-	register_on_app_mmput_callback(try_schedule_zs_compact);
+	if (register_cb)
+		register_on_app_mmput_callback(try_schedule_zs_compact);
 
 	/*
 	 * Not critical, we still can use the pool
@@ -2646,6 +2666,18 @@ EXPORT_SYMBOL_GPL(zs_create_pool);
 void zs_destroy_pool(struct zs_pool *pool)
 {
 	int i;
+
+	bool is_g_pool = false;
+
+	down_write(&g_pool_lock);
+	if (g_pool == pool) {
+		g_pool = NULL;
+		is_g_pool = true;
+	}
+	up_write(&g_pool_lock);
+
+	if (is_g_pool)
+		cancel_work_sync(&zs_compact_work);
 
 	zs_unregister_shrinker(pool);
 	zs_unregister_migration(pool);
