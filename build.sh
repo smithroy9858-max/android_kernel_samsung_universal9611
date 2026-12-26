@@ -27,7 +27,7 @@ install_dependencies() {
         sudo apt update && sudo apt install -y git device-tree-compiler lz4 xz-utils zlib1g-dev openjdk-17-jdk gcc g++ python3 python-is-python3 p7zip-full android-sdk-libsparse-utils erofs-utils \
             default-jdk git gnupg flex bison gperf build-essential zip curl libc6-dev libncurses-dev libx11-dev libreadline-dev libgl1 libgl1-mesa-dev \
             python3 make sudo gcc g++ bc grep tofrodos python3-markdown libxml2-utils xsltproc zlib1g-dev python-is-python3 libc6-dev libtinfo6 \
-            make repo cpio kmod openssl libelf-dev pahole libssl-dev libarchive-tools zstd rsync --fix-missing && wget http://security.ubuntu.com/ubuntu/pool/universe/n/ncurses/libtinfo5_6.3-2ubuntu0.1_amd64.deb && sudo dpkg -i libtinfo5_6.3-2ubuntu0.1_amd64.deb
+            make repo cpio kmod openssl libelf-dev pahole libssl-dev libarchive-tools zstd rsync --fix-missing && wget http://archive.ubuntu.com/ubuntu/pool/universe/n/ncurses/libtinfo5_6.3-2_amd64.deb && sudo dpkg -i libtinfo5_6.3-2_amd64.deb
 
     else
         echo -e "[ERROR]: Neither dnf nor apt package manager found. Please install dependencies manually.\n"
@@ -47,7 +47,8 @@ mkdir -p "${KERNEL_ROOT}/out" "${KERNEL_ROOT}/build" "${HOME}/toolchains"
 if [ ! -d "${HOME}/toolchains/weebx-clang" ]; then
     echo -e "\n[INFO] Downloading WeebX-Clang Toolchain\n"
     mkdir -p "${HOME}/toolchains/weebx-clang" && cd "${HOME}/toolchains/weebx-clang"
-    wget "$(curl -s https://raw.githubusercontent.com/XSans0/WeebX-Clang/main/main/link.txt)" -O "weebx-clang.tar.gz" || exit 1
+    WEEBX_URL="$(curl -fsSL --retry 5 --retry-delay 5 https://raw.githubusercontent.com/XSans0/WeebX-Clang/main/main/link.txt)" || exit 1
+    wget --tries=5 --waitretry=5 "${WEEBX_URL}" -O "weebx-clang.tar.gz" || exit 1
     tar -xf "weebx-clang.tar.gz" -C "${HOME}/toolchains/weebx-clang"
     rm -f "weebx-clang.tar.gz"
     cd "${KERNEL_ROOT}"
