@@ -41,8 +41,7 @@ jobs:
           zip -r "../${OUT_NAME}.zip" . -x ".git*"
 
       - name: Upload flashable kernel artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: Metron_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}
-          path: |
-            Metron_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}.zip
+          path: Metron_m30s_BakaSU_SUSFS_NoMount_${{ github.run_number }}.zip
+          archive: false
