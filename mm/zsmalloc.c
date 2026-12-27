@@ -2481,8 +2481,7 @@ static void do_zs_compact(struct work_struct *work)
 	down_read(&g_pool_lock);
 	if (g_pool) {
 		pages_freed = zs_compact(g_pool);
-		pr_info("zs_compact pages_freed=%lu
-", pages_freed);
+		pr_info("zs_compact pages_freed=%lu\n", pages_freed);
 	}
 	up_read(&g_pool_lock);
 }
