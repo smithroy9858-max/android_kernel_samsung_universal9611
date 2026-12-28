@@ -116,6 +116,7 @@ struct lcd_info {
 
 	unsigned int			adaptive_control;
 	int				lux;
+	unsigned int			disable_hbm;
 	struct class			*mdnie_class;
 
 	struct dsim_device		*dsim;
@@ -374,6 +375,12 @@ static int dsim_panel_set_brightness(struct lcd_info *lcd, int force)
 #endif
 
 	lcd->brightness = lcd->bd->props.brightness;
+	if (lcd->disable_hbm && lcd->brightness > 0) {
+		lcd->brightness = DIV_ROUND_UP(lcd->brightness * UI_MAX_BRIGHTNESS,
+			EXTEND_BRIGHTNESS);
+		if (lcd->brightness > UI_MAX_BRIGHTNESS)
+			lcd->brightness = UI_MAX_BRIGHTNESS;
+	}
 #if defined(CONFIG_SUPPORT_MASK_LAYER)
 	if (decon && decon->current_mask_layer) {
 		dev_info(&lcd->ld->dev, "%s: brightness: %d -> %d mask_layer: %d\n", __func__, lcd->brightness, lcd->mask_brightness, decon->current_mask_layer);
@@ -1717,6 +1724,38 @@ static DEVICE_ATTR(color_coordinate, 0444, color_coordinate_show, NULL);
 static DEVICE_ATTR(manufacture_date, 0444, manufacture_date_show, NULL);
 static DEVICE_ATTR(adaptive_control, 0664, adaptive_control_show, adaptive_control_store);
 static DEVICE_ATTR(lux, 0644, lux_show, lux_store);
+
+static ssize_t disable_hbm_show(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	struct lcd_info *lcd = dev_get_drvdata(dev);
+
+	return snprintf(buf, PAGE_SIZE, "%u\n", lcd->disable_hbm);
+}
+
+static ssize_t disable_hbm_store(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t size)
+{
+	struct lcd_info *lcd = dev_get_drvdata(dev);
+	unsigned int value;
+	int rc;
+
+	rc = kstrtouint(buf, 0, &value);
+	if (rc < 0)
+		return rc;
+
+	value = !!value;
+	if (lcd->disable_hbm != value) {
+		dev_info(&lcd->ld->dev, "%s: %u -> %u\n", __func__, lcd->disable_hbm, value);
+		mutex_lock(&lcd->lock);
+		lcd->disable_hbm = value;
+		mutex_unlock(&lcd->lock);
+		dsim_panel_set_brightness(lcd, 0);
+	}
+
+	return size;
+}
+static DEVICE_ATTR(disable_hbm, 0644, disable_hbm_show, disable_hbm_store);
 static DEVICE_ATTR(octa_id, 0444, octa_id_show, NULL);
 static DEVICE_ATTR(SVC_OCTA, 0444, cell_id_show, NULL);
 static DEVICE_ATTR(SVC_OCTA_CHIPID, 0444, octa_id_show, NULL);
@@ -1737,6 +1776,7 @@ static struct attribute *lcd_sysfs_attributes[] = {
 	&dev_attr_brightness_table.attr,
 	&dev_attr_adaptive_control.attr,
 	&dev_attr_lux.attr,
+	&dev_attr_disable_hbm.attr,
 	&dev_attr_octa_id.attr,
 #if defined(CONFIG_EXYNOS_DOZE)
 	&dev_attr_alpm.attr,
